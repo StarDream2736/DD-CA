@@ -1,51 +1,58 @@
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
-#include <elf.h>
 
-int main(int argc, char* argv[])
+static int convert_image(const char *input_path, const char *output_path)
 {
-	FILE *in;
-	FILE *out;
+    FILE *input = fopen(input_path, "rb");
+    if (input == NULL) {
+        perror(input_path);
+        return EXIT_FAILURE;
+    }
 
-	uint8_t *file_bin_name = malloc(80);
-	uint8_t *file_data_name = malloc(80);
+    FILE *output = fopen(output_path, "w");
+    if (output == NULL) {
+        perror(output_path);
+        fclose(input);
+        return EXIT_FAILURE;
+    }
 
-	int i,j,k,n;
-	unsigned char mem[32];
-
-	strcat(file_bin_name, argv[1]);  
-	strcat(file_data_name, argv[2]);
-
-    	in = fopen(file_bin_name, "rb");
-    	out = fopen("inst_rom.coe","w");
-
-	fprintf(out, "memory_initialization_radix = 16;\n");
-	fprintf(out, "memory_initialization_vector =\n");
-	while(!feof(in)) {
-	    if(fread(mem,1,4,in) == 4) 
-	        fprintf(out, "%02x%02x%02x%02x\n", mem[0], mem[1], mem[2], mem[3]);
+    fputs("memory_initialization_radix = 16;\nmemory_initialization_vector =\n", output);
+    unsigned char word[4];
+    size_t count;
+    while ((count = fread(word, 1, sizeof(word), input)) != 0) {
+        for (size_t i = 0; i < count; i++) {
+            fprintf(output, "%02x", word[i]);
         }
-	fclose(in);
-	fclose(out);
-
-    in = fopen(file_data_name, "rb");
-    out = fopen("data_ram.coe","w");
-
-	fprintf(out, "memory_initialization_radix = 16;\n");
-	fprintf(out, "memory_initialization_vector =\n");
-	while(!feof(in)) {
-	    n = fread(mem,1,4,in);
-            int index;
-	    if(n != 4) {
-		for(index = 0; index < n; index++)
-	        	fprintf(out, "%02x", mem[index]);
-		break;
-	     }
-	    fprintf(out, "%02x%02x%02x%02x\n", mem[0], mem[1], mem[2],mem[3]);
+        if (count == sizeof(word)) {
+            fputc('\n', output);
         }
-	fclose(in);
-	fclose(out);
+    }
 
-    return 0;
+    int input_error = ferror(input);
+    int output_error = ferror(output);
+    fclose(input);
+    if (fclose(output) == EOF) {
+        output_error = 1;
+    }
+    if (input_error) {
+        fprintf(stderr, "Cannot read '%s'\n", input_path);
+    }
+    if (output_error) {
+        fprintf(stderr, "Cannot write '%s'\n", output_path);
+    }
+
+    return input_error || output_error ? EXIT_FAILURE : EXIT_SUCCESS;
+}
+
+int main(int argc, char *argv[])
+{
+    if (argc != 5) {
+        fprintf(stderr, "Usage: %s INST_BIN INST_COE DATA_BIN DATA_COE\n", argv[0]);
+        return EXIT_FAILURE;
+    }
+
+    if (convert_image(argv[1], argv[2]) != EXIT_SUCCESS) {
+        return EXIT_FAILURE;
+    }
+    return convert_image(argv[3], argv[4]);
 }

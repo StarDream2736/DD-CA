@@ -1,62 +1,55 @@
-include src/Makefile.testcase 
+include src/Makefile.testcase
 
-.PHONY: clean
-	
-ifndef CROSS_COMPILE
-CROSS_COMPILE := loongarch32r-linux-gnusf-
-endif
-ifndef TESTCASE_SRC_DIR
-TESTCASE_SRC_DIR := src/
-endif
-ifndef TESTCASE_BUILD_DIR
-TESTCASE_BUILD_DIR := build/
-endif
-DEBUG := false
+.PHONY: all clean
+.DELETE_ON_ERROR:
 
-CC :=  $(CROSS_COMPILE)gcc
-AS := $(CROSS_COMPILE)as
+CROSS_COMPILE ?= loongarch32r-linux-gnusf-
+TESTCASE_SRC_DIR ?= src
+TESTCASE_BUILD_DIR ?= ../../artifacts/temu/programs/$(USER_PROGRAM)
+DEBUG ?= false
+
+CC := $(CROSS_COMPILE)gcc
 LD := $(CROSS_COMPILE)ld
 OBJCOPY := $(CROSS_COMPILE)objcopy
 OBJDUMP := $(CROSS_COMPILE)objdump
-
 CFLAGS := -nostdinc -nostdlib -fno-builtin -mabi=ilp32s -Iinclude
 
-ifeq ($(DEBUG), true)
+ifeq ($(DEBUG),true)
 CFLAGS += -g
 endif
 
-OBJECTS := $(TESTCASE_BUILD_DIR)$(USER_PROGRAM).o
+PROGRAM := $(TESTCASE_BUILD_DIR)/$(USER_PROGRAM)
+INST_BIN := $(TESTCASE_BUILD_DIR)/inst.bin
+DATA_BIN := $(TESTCASE_BUILD_DIR)/data.bin
+INST_COE := $(PROGRAM)_inst.coe
+DATA_COE := $(PROGRAM)_data.coe
+CONVERTER := $(TESTCASE_BUILD_DIR)/convert
 
-export	CROSS_COMPILE
-export	TESTCASE_SRC_DIR
-export	TESTCASE_BUILD_DIR
+all: $(PROGRAM).asm $(INST_BIN) $(DATA_BIN) $(INST_COE) $(DATA_COE)
 
-# ********************
-# Rules of Compilation
-# ********************
+$(TESTCASE_BUILD_DIR):
+	mkdir -p "$@"
 
-all: inst.bin data.bin convert
-	@./convert inst.bin data.bin
-	@mv convert $(TESTCASE_BUILD_DIR)
-	@mv inst_rom.coe $(TESTCASE_BUILD_DIR)$(USER_PROGRAM)_inst.coe
-	@mv data_ram.coe $(TESTCASE_BUILD_DIR)$(USER_PROGRAM)_data.coe
-	@mv inst.bin ../
-	@mv data.bin ../
+$(PROGRAM).o: $(TESTCASE_SRC_DIR)/$(USER_PROGRAM).S $(wildcard include/*.h) Makefile | $(TESTCASE_BUILD_DIR)
+	$(CC) $(CFLAGS) -c "$<" -o "$@"
 
+$(PROGRAM): $(PROGRAM).o default.ld
+	$(LD) -T default.ld "$<" -o "$@"
 
-$(TESTCASE_BUILD_DIR)$(USER_PROGRAM).o: $(TESTCASE_SRC_DIR)$(USER_PROGRAM).S
-	@mkdir -p $(TESTCASE_BUILD_DIR)
-	$(CC) $(CFLAGS) -c $< -o $@
+$(PROGRAM).asm: $(PROGRAM)
+	$(OBJDUMP) -alD "$<" > "$@"
 
-$(TESTCASE_BUILD_DIR)$(USER_PROGRAM): default.ld $(OBJECTS)
-	$(LD) -T default.ld $(OBJECTS) -o $@
-	$(OBJDUMP) -alD $@ > $@.asm
+$(INST_BIN): $(PROGRAM)
+	$(OBJCOPY) -O binary -j .text "$<" "$@"
 
-inst.bin: $(TESTCASE_BUILD_DIR)$(USER_PROGRAM)
-	$(OBJCOPY) -O binary -j .text $<  $@
+$(DATA_BIN): $(PROGRAM)
+	$(OBJCOPY) -O binary -j .data "$<" "$@"
 
-data.bin: $(TESTCASE_BUILD_DIR)$(USER_PROGRAM)
-	$(OBJCOPY) -O binary -j .data $<  $@
+$(CONVERTER): convert.c Makefile | $(TESTCASE_BUILD_DIR)
+	gcc -Wall -Werror "$<" -o "$@"
 
-convert: convert.c
-	gcc $< -o $@
+$(INST_COE) $(DATA_COE) &: $(INST_BIN) $(DATA_BIN) $(CONVERTER)
+	"$(CONVERTER)" "$(INST_BIN)" "$(INST_COE)" "$(DATA_BIN)" "$(DATA_COE)"
+
+clean:
+	rm -f "$(PROGRAM)" "$(PROGRAM).o" "$(PROGRAM).asm" "$(INST_BIN)" "$(DATA_BIN)" "$(INST_COE)" "$(DATA_COE)" "$(CONVERTER)" "$(TESTCASE_BUILD_DIR)/log.txt"

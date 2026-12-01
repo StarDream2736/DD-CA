@@ -1,53 +1,37 @@
 include loongarch_sc/src/Makefile.testcase
 
-.PHONY: run clean
+.PHONY: all run clean clean-temu
+.DELETE_ON_ERROR:
 
-ifndef INCLUDE_DIR
-INCLUDE_DIR := ./temu/include
-endif
-ifndef SRC_DIR
-SRC_DIR := ./temu/src
-endif
-ifndef BUILD_DIR
-BUILD_DIR := build/
-endif
-DEBUG := false
+INCLUDE_DIR ?= ./temu/include
+SRC_DIR ?= ./temu/src
+BUILD_DIR ?= ../artifacts/temu/bin
+TESTCASE_BUILD_DIR ?= ../artifacts/temu/programs/$(USER_PROGRAM)
+DEBUG ?= false
 
-# Compilation flags
 CC := gcc
 CFLAGS := -I$(INCLUDE_DIR) -I$(INCLUDE_DIR)/cpu -I$(INCLUDE_DIR)/memory -I$(INCLUDE_DIR)/monitor -Wall -Werror
-LDFLAGS := -lreadline
+LDLIBS := -lreadline
 
-# Files to be compiled
-SRCS := $(wildcard $(SRC_DIR)/*.c) $(wildcard $(SRC_DIR)/memory/*.c) $(wildcard $(SRC_DIR)/cpu/*.c) $(wildcard $(SRC_DIR)/monitor/*.c)
-
-TEMU_TARGET := temu
-
-ifeq ($(DEBUG), true)
+ifeq ($(DEBUG),true)
 CFLAGS += -g
 endif
 
-export	INCLUDE_DIR
-export	SRC_DIR
-export	BUILD_DIR
+SRCS := $(wildcard $(SRC_DIR)/*.c $(SRC_DIR)/*/*.c)
+HEADERS := $(wildcard $(INCLUDE_DIR)/*.h $(INCLUDE_DIR)/*/*.h)
+TEMU_TARGET := $(BUILD_DIR)/temu
 
-# ********************
-# Rules of Compilation
-# ********************
+all: $(TEMU_TARGET)
 
-$(BUILD_DIR)$(TEMU_TARGET): 
-	@mkdir -p $(BUILD_DIR)
-	$(CC) $(CFLAGS) -o $@ $(SRCS) $(LDFLAGS)
+$(TEMU_TARGET): $(SRCS) $(HEADERS) Makefile
+	@mkdir -p "$(@D)"
+	$(CC) $(CFLAGS) $(LDFLAGS) -o "$@" $(SRCS) $(LDLIBS)
 
-run: $(BUILD_DIR)$(TEMU_TARGET)
-	@./$(BUILD_DIR)$(TEMU_TARGET) $(USER_PROGRAM)
+run: $(TEMU_TARGET)
+	@cd "$(TESTCASE_BUILD_DIR)" && "$(abspath $(TEMU_TARGET))" "$(USER_PROGRAM)"
 
 clean-temu:
-	rm -f -r $(BUILD_DIR)
+	rm -f "$(TEMU_TARGET)"
 
-clean:
-	rm -f -r $(BUILD_DIR)
-	rm -f -r ./loongarch_sc/build
-	rm -f log.txt
-	rm -f *.bin
-
+clean: clean-temu
+	$(MAKE) -C loongarch_sc TESTCASE_BUILD_DIR="$(abspath $(TESTCASE_BUILD_DIR))" clean

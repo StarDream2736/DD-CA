@@ -1,8 +1,12 @@
 #include "temu.h"
+#include <stdlib.h>
 
 #define ENTRY_START 0x80000000
+#define DATA_START 0x80010000
+#define SEGMENT_SIZE 0x10000
+#define PHYSICAL_ADDRESS_MASK 0x7fffffff
 
-char *exec_file;
+static const char *exec_file;
 
 void init_regex();
 void init_wp_pool();
@@ -21,52 +25,43 @@ static void welcome() {
 }
 
 void init_monitor(int argc, char *argv[]) {
-	/* Perform some global initialization */
-
-	/* Open the log file. */
-	exec_file = argv[1];
+	exec_file = argc > 1 ? argv[1] : "inst.bin";
 	init_log();
-
-	/* Compile the regular expressions. */
 	init_regex();
-
-	/* Initialize the watchpoint pool. */
 	init_wp_pool();
-
-	/* Display welcome message. */
 	welcome();
 }
 
-static void load_entry() {
-	int ret;
+static void load_image(const char *path, uint32_t address, bool allow_empty) {
+	FILE *fp = fopen(path, "rb");
+	if (fp == NULL) {
+		perror(path);
+		exit(EXIT_FAILURE);
+	}
 
-	FILE *fp = fopen("inst.bin", "rb");
-	Assert(fp, "Can not open 'inst.bin'");
-	fseek(fp, 0, SEEK_END);
-	size_t file_size = ftell(fp);
-	fseek(fp, 0, SEEK_SET);
-	ret = fread((void *)(hw_mem + (ENTRY_START & 0x7FFFFFFF)), file_size, 1, fp);  // load .text segment to memory address 0x00000000
-	assert(ret == 1);
-
-	fp = fopen("data.bin", "rb");
-	Assert(fp, "Can not open 'data.bin'");
-	fseek(fp, 0, SEEK_END);
-	file_size = ftell(fp);
-	fseek(fp, 0, SEEK_SET);
-	ret = fread((void *)(hw_mem + ((ENTRY_START + 0x10000) & 0x7FFFFFFF)), file_size, 1, fp); // load .data segment to memory address 0x00010000
-
+	uint8_t *segment = hw_mem + (address & PHYSICAL_ADDRESS_MASK);
+	size_t size = fread(segment, 1, SEGMENT_SIZE, fp);
+	int extra = fgetc(fp);
+	int read_error = ferror(fp);
 	fclose(fp);
+	if (read_error) {
+		fprintf(stderr, "Cannot read '%s'\n", path);
+		exit(EXIT_FAILURE);
+	}
+	if (extra != EOF) {
+		fprintf(stderr, "Image '%s' exceeds %u bytes\n", path, (unsigned)SEGMENT_SIZE);
+		exit(EXIT_FAILURE);
+	}
+	if (!allow_empty && size == 0) {
+		fprintf(stderr, "Image '%s' is empty\n", path);
+		exit(EXIT_FAILURE);
+	}
+	memset(segment + size, 0, SEGMENT_SIZE - size);
 }
 
 void restart() {
-	/* Perform some initialization to restart a program */
-
-	/* Read the entry code into memory. */
-	load_entry();
-
-	/* Set the initial instruction pointer. */
+	load_image("inst.bin", ENTRY_START, false);
+	load_image("data.bin", DATA_START, true);
 	cpu.pc = ENTRY_START;
-
-	/* Initialize DRAM. */
 	init_ddr3();
 }
