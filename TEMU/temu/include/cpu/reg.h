@@ -24,12 +24,17 @@ typedef struct {
 
 extern CPU_state cpu;
 
-static inline int check_reg_index(int index) {
-	assert(index >= 0 && index < 32);
-	return index;
+static inline uint32_t reg_read(unsigned int index) {
+	assert(index < 32);
+	return index == 0 ? 0 : cpu.gpr[index]._32;
 }
 
-#define reg_w(index) (cpu.gpr[check_reg_index(index)]._32)
+static inline void reg_write(unsigned int index, uint32_t value) {
+	assert(index < 32);
+	if (index != 0) {
+		cpu.gpr[index]._32 = value;
+	}
+}
 
 extern const char* regfile[];
 

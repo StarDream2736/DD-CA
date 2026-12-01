@@ -6,17 +6,20 @@
 
 #define REG_NAME(index) regfile[index]
 
-#define concat(x, y) concat_temp(x, y)
-
-/* All function defined with 'make_helper' return the length of the operation. */
 #define make_helper(name) void name(uint32_t pc)
 
 static inline uint32_t instr_fetch(uint32_t addr, size_t len) {
 	return mem_read(addr, len);
 }
 
-/* shared by all helper function */
+static inline int32_t sign_extend(uint32_t value, unsigned int width) {
+	uint32_t sign = 1u << (width - 1);
+	return (int32_t)(value ^ sign) - (int32_t)sign;
+}
+
+extern uint32_t instr;
 extern Operands ops_decoded;
+extern char assembly[80];
 
 #define op_src1 (&ops_decoded.src1)
 #define op_src2 (&ops_decoded.src2)

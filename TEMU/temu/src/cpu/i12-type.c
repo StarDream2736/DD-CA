@@ -1,30 +1,78 @@
 #include "helper.h"
-#include "monitor.h"
-#include "reg.h"
+#include <stdlib.h>
 
-extern uint32_t instr;
-extern char assembly[80];
-
-/* decode I12-type instrucion with unsigned immediate */
-static void decode_ui12_type(uint32_t instr) {
-
+static void decode_i12_type(void) {
 	op_src1->type = OP_TYPE_REG;
-	op_src1->reg = (instr >> 5) & 0x0000001F;
-	op_src1->val = reg_w(op_src1->reg);
+	op_src1->reg = (instr >> 5) & 0x1f;
+	op_src1->val = reg_read(op_src1->reg);
 
 	op_src2->type = OP_TYPE_IMM;
-	op_src2->imm = (instr >> 10) & 0x00000FFF;
+	op_src2->imm = (instr >> 10) & 0xfff;
 	op_src2->val = op_src2->imm;
 
 	op_dest->type = OP_TYPE_REG;
-	op_dest->reg = instr & 0x0000001F;
+	op_dest->reg = instr & 0x1f;
 }
 
+make_helper(addi_w) {
+	decode_i12_type();
+	int32_t immediate = sign_extend(op_src2->imm, 12);
+	reg_write(op_dest->reg, op_src1->val + (uint32_t)immediate);
+	print_asm("addi.w\t%s,\t%s,\t%d", REG_NAME(op_dest->reg),
+		REG_NAME(op_src1->reg), immediate);
+}
+
+make_helper(andi) {
+	decode_i12_type();
+	reg_write(op_dest->reg, op_src1->val & op_src2->val);
+	print_asm("andi\t%s,\t%s,\t0x%03x", REG_NAME(op_dest->reg),
+		REG_NAME(op_src1->reg), op_src2->imm);
+}
 
 make_helper(ori) {
-
-	decode_ui12_type(instr);
-	reg_w(op_dest->reg) = op_src1->val | op_src2->val;
-	sprintf(assembly, "ori\t%s,\t%s,\t0x%03x", REG_NAME(op_dest->reg), REG_NAME(op_src1->reg), op_src2->imm);
+	decode_i12_type();
+	reg_write(op_dest->reg, op_src1->val | op_src2->val);
+	print_asm("ori\t%s,\t%s,\t0x%03x", REG_NAME(op_dest->reg),
+		REG_NAME(op_src1->reg), op_src2->imm);
 }
 
+static void access_memory(const char *mnemonic, size_t width, bool store) {
+	decode_i12_type();
+	int32_t offset = sign_extend(op_src2->imm, 12);
+	uint32_t address = op_src1->val + (uint32_t)offset;
+	unsigned int data_reg = op_dest->reg;
+
+	if ((address & (width - 1)) != 0) {
+		fprintf(stderr, "Unaligned %s at address 0x%08x\n", mnemonic, address);
+		exit(EXIT_FAILURE);
+	}
+
+	if (store) {
+		mem_write(address, width, reg_read(data_reg));
+	}
+	else {
+		uint32_t value = mem_read(address, width);
+		if (width == 1) {
+			value = (uint32_t)sign_extend(value, 8);
+		}
+		reg_write(data_reg, value);
+	}
+	print_asm("%s\t%s,\t%s,\t%d", mnemonic, REG_NAME(data_reg),
+		REG_NAME(op_src1->reg), offset);
+}
+
+make_helper(ld_b) {
+	access_memory("ld.b", 1, false);
+}
+
+make_helper(ld_w) {
+	access_memory("ld.w", 4, false);
+}
+
+make_helper(st_b) {
+	access_memory("st.b", 1, true);
+}
+
+make_helper(st_w) {
+	access_memory("st.w", 4, true);
+}

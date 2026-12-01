@@ -1,10 +1,10 @@
 #include "temu.h"
+#include "monitor.h"
 #include <stdlib.h>
 
 #define ENTRY_START 0x80000000
 #define DATA_START 0x80010000
 #define SEGMENT_SIZE 0x10000
-#define PHYSICAL_ADDRESS_MASK 0x7fffffff
 
 static const char *exec_file;
 
@@ -39,7 +39,7 @@ static void load_image(const char *path, uint32_t address, bool allow_empty) {
 		exit(EXIT_FAILURE);
 	}
 
-	uint8_t *segment = hw_mem + (address & PHYSICAL_ADDRESS_MASK);
+	uint8_t *segment = hw_mem + physical_address(address);
 	size_t size = fread(segment, 1, SEGMENT_SIZE, fp);
 	int extra = fgetc(fp);
 	int read_error = ferror(fp);
@@ -62,6 +62,7 @@ static void load_image(const char *path, uint32_t address, bool allow_empty) {
 void restart() {
 	load_image("inst.bin", ENTRY_START, false);
 	load_image("data.bin", DATA_START, true);
-	cpu.pc = ENTRY_START;
+	cpu = (CPU_state){.pc = ENTRY_START};
+	temu_state = STOP;
 	init_ddr3();
 }

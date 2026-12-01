@@ -100,30 +100,30 @@ static void ddr3_write(uint32_t addr, void *data, uint8_t *mask) {
 uint32_t dram_read(uint32_t addr, size_t len) {
 	uint32_t offset = addr & BURST_MASK;
 	uint8_t temp[2 * BURST_LEN];
-	
 	ddr3_read(addr, temp);
-
-	if(offset + len > BURST_LEN) {
-		/* data cross the burst boundary */
+	if (offset + len > BURST_LEN) {
 		ddr3_read(addr + BURST_LEN, temp + BURST_LEN);
 	}
 
-	return unalign_rw(temp + offset, 4);
+	uint32_t value = 0;
+	for (size_t i = 0; i < len; i++) {
+		value |= (uint32_t)temp[offset + i] << (8 * i);
+	}
+	return value;
 }
 
 void dram_write(uint32_t addr, size_t len, uint32_t data) {
 	uint32_t offset = addr & BURST_MASK;
 	uint8_t temp[2 * BURST_LEN];
-	uint8_t mask[2 * BURST_LEN];
-	memset(mask, 0, 2 * BURST_LEN);
-
-	*(uint32_t *)(temp + offset) = data;
+	uint8_t mask[2 * BURST_LEN] = {0};
+	for (size_t i = 0; i < len; i++) {
+		temp[offset + i] = (uint8_t)(data >> (8 * i));
+	}
 	memset(mask + offset, 1, len);
 
 	ddr3_write(addr, temp, mask);
 
-	if(offset + len > BURST_LEN) {
-		/* data cross the burst boundary */
+	if (offset + len > BURST_LEN) {
 		ddr3_write(addr + BURST_LEN, temp + BURST_LEN, mask + BURST_LEN);
 	}
 }
