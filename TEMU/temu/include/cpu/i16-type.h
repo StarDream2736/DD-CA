@@ -3,5 +3,9 @@
 
 make_helper(beq);
 make_helper(bne);
+make_helper(blt);
+make_helper(bge);
+make_helper(bltu);
+make_helper(bgeu);
 
 #endif

@@ -17,6 +17,10 @@ static inline int32_t sign_extend(uint32_t value, unsigned int width) {
 	return (int32_t)(value ^ sign) - (int32_t)sign;
 }
 
+static inline bool signed_less_than(uint32_t left, uint32_t right) {
+	return (left ^ 0x80000000u) < (right ^ 0x80000000u);
+}
+
 extern uint32_t instr;
 extern Operands ops_decoded;
 extern char assembly[80];

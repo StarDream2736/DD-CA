@@ -14,6 +14,25 @@ static void decode_i12_type(void) {
 	op_dest->reg = instr & 0x1f;
 }
 
+static void compare_immediate(const char *mnemonic, bool is_signed) {
+	decode_i12_type();
+	int32_t immediate = sign_extend(op_src2->imm, 12);
+	uint32_t left = op_src1->val;
+	uint32_t right = (uint32_t)immediate;
+	bool result = is_signed ? signed_less_than(left, right) : left < right;
+	reg_write(op_dest->reg, result);
+	print_asm("%s\t%s,\t%s,\t%d", mnemonic, REG_NAME(op_dest->reg),
+		REG_NAME(op_src1->reg), immediate);
+}
+
+make_helper(slti) {
+	compare_immediate("slti", true);
+}
+
+make_helper(sltui) {
+	compare_immediate("sltui", false);
+}
+
 make_helper(addi_w) {
 	decode_i12_type();
 	int32_t immediate = sign_extend(op_src2->imm, 12);
