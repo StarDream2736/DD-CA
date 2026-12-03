@@ -3,12 +3,17 @@
 
 #include "common.h"
 
-#define HW_MEM_SIZE (128 * 1024 * 1024)
+#define HW_MEM_SIZE (1u << 29)
 
 extern uint8_t *hw_mem;
 
 static inline uint32_t physical_address(uint32_t address) {
 	return address & 0x7fffffffu;
+}
+
+static inline bool mem_range_valid(uint32_t address, uint64_t length) {
+	uint32_t physical = physical_address(address);
+	return physical < HW_MEM_SIZE && length <= HW_MEM_SIZE - physical;
 }
 
 uint32_t mem_read(uint32_t, size_t);

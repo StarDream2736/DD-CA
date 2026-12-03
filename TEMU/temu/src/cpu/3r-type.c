@@ -23,31 +23,31 @@ static void print_3r(const char *mnemonic) {
 
 make_helper(add_w) {
 	decode_3r_type();
-	reg_write(op_dest->reg, op_src1->val + op_src2->val);
+	reg_write(pc, op_dest->reg, op_src1->val + op_src2->val);
 	print_3r("add.w");
 }
 
 make_helper(slt) {
 	decode_3r_type();
-	reg_write(op_dest->reg, signed_less_than(op_src1->val, op_src2->val));
+	reg_write(pc, op_dest->reg, signed_less_than(op_src1->val, op_src2->val));
 	print_3r("slt");
 }
 
 make_helper(sltu) {
 	decode_3r_type();
-	reg_write(op_dest->reg, op_src1->val < op_src2->val);
+	reg_write(pc, op_dest->reg, op_src1->val < op_src2->val);
 	print_3r("sltu");
 }
 
 make_helper(or) {
 	decode_3r_type();
-	reg_write(op_dest->reg, op_src1->val | op_src2->val);
+	reg_write(pc, op_dest->reg, op_src1->val | op_src2->val);
 	print_3r("or");
 }
 
 make_helper(xor) {
 	decode_3r_type();
-	reg_write(op_dest->reg, op_src1->val ^ op_src2->val);
+	reg_write(pc, op_dest->reg, op_src1->val ^ op_src2->val);
 	print_3r("xor");
 }
 
@@ -60,19 +60,19 @@ static uint32_t arithmetic_shift_right(uint32_t value, unsigned int amount) {
 
 make_helper(sll_w) {
 	decode_3r_type();
-	reg_write(op_dest->reg, op_src1->val << (op_src2->val & 0x1f));
+	reg_write(pc, op_dest->reg, op_src1->val << (op_src2->val & 0x1f));
 	print_3r("sll.w");
 }
 
 make_helper(srl_w) {
 	decode_3r_type();
-	reg_write(op_dest->reg, op_src1->val >> (op_src2->val & 0x1f));
+	reg_write(pc, op_dest->reg, op_src1->val >> (op_src2->val & 0x1f));
 	print_3r("srl.w");
 }
 
 make_helper(sra_w) {
 	decode_3r_type();
-	reg_write(op_dest->reg, arithmetic_shift_right(op_src1->val, op_src2->val & 0x1f));
+	reg_write(pc, op_dest->reg, arithmetic_shift_right(op_src1->val, op_src2->val & 0x1f));
 	print_3r("sra.w");
 }
 
@@ -82,7 +82,7 @@ make_helper(srai_w) {
 	op_src2->imm = (instr >> 10) & 0x1f;
 	op_src2->val = op_src2->imm;
 
-	reg_write(op_dest->reg, arithmetic_shift_right(op_src1->val, op_src2->val));
+	reg_write(pc, op_dest->reg, arithmetic_shift_right(op_src1->val, op_src2->val));
 	print_asm("srai.w\t%s,\t%s,\t%u", REG_NAME(op_dest->reg),
 		REG_NAME(op_src1->reg), op_src2->imm);
 }

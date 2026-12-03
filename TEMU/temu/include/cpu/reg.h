@@ -29,13 +29,9 @@ static inline uint32_t reg_read(unsigned int index) {
 	return index == 0 ? 0 : cpu.gpr[index]._32;
 }
 
-static inline void reg_write(unsigned int index, uint32_t value) {
-	assert(index < 32);
-	if (index != 0) {
-		cpu.gpr[index]._32 = value;
-	}
-}
-
-extern const char* regfile[];
+void reg_write(uint32_t pc, unsigned int index, uint32_t value);
+bool reg_lookup(const char *name, size_t length, uint32_t *value);
+void display_reg(void);
+extern const char *const regfile[32];
 
 #endif

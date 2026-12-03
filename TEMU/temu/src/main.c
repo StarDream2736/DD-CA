@@ -1,18 +1,9 @@
-
-void init_monitor(int, char *[]);
-void restart();
-void ui_mainloop();
+#include "monitor.h"
 
 int main(int argc, char *argv[]) {
-
-	/* Initialize the monitor. */
 	init_monitor(argc, argv);
-
-	/* Initialize the virtual computer system. */
 	restart();
-
-	/* Receive commands from user. */
 	ui_mainloop();
-
+	close_monitor();
 	return 0;
 }

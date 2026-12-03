@@ -4,12 +4,25 @@
 #include "common.h"
 
 typedef struct watchpoint {
-	int NO;
+	unsigned int id;
+	char *expression;
+	uint32_t value;
+	bool valid;
 	struct watchpoint *next;
-
-	/* TODO: Add more members if necessary */
-
-
 } WP;
+
+typedef enum {
+	WATCHPOINT_OK,
+	WATCHPOINT_INVALID_EXPRESSION,
+	WATCHPOINT_FULL,
+	WATCHPOINT_NO_MEMORY,
+} WatchpointResult;
+
+void init_wp_pool(void);
+WatchpointResult watchpoint_add(const char *expression, const WP **created);
+bool watchpoint_remove(unsigned int id);
+const WP *watchpoint_list(void);
+void watchpoints_refresh(void);
+bool watchpoints_check(void (*report)(const WP *, bool, uint32_t));
 
 #endif

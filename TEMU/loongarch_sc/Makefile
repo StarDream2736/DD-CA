@@ -52,4 +52,4 @@ $(INST_COE) $(DATA_COE) &: $(INST_BIN) $(DATA_BIN) $(CONVERTER)
 	"$(CONVERTER)" "$(INST_BIN)" "$(INST_COE)" "$(DATA_BIN)" "$(DATA_COE)"
 
 clean:
-	rm -f "$(PROGRAM)" "$(PROGRAM).o" "$(PROGRAM).asm" "$(INST_BIN)" "$(DATA_BIN)" "$(INST_COE)" "$(DATA_COE)" "$(CONVERTER)" "$(TESTCASE_BUILD_DIR)/log.txt"
+	rm -f "$(PROGRAM)" "$(PROGRAM).o" "$(PROGRAM).asm" "$(INST_BIN)" "$(DATA_BIN)" "$(INST_COE)" "$(DATA_COE)" "$(CONVERTER)" "$(TESTCASE_BUILD_DIR)/log.txt" "$(TESTCASE_BUILD_DIR)/golden_trace.txt"

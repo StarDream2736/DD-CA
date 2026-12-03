@@ -1,5 +1,7 @@
 #include "temu.h"
 #include "monitor.h"
+#include "watchpoint.h"
+#include "golden-trace.h"
 #include <stdlib.h>
 
 #define ENTRY_START 0x80000000
@@ -8,9 +10,7 @@
 
 static const char *exec_file;
 
-void init_regex();
-void init_wp_pool();
-void init_ddr3();
+void init_ddr3(void);
 
 FILE *log_fp = NULL;
 
@@ -27,9 +27,17 @@ static void welcome() {
 void init_monitor(int argc, char *argv[]) {
 	exec_file = argc > 1 ? argv[1] : "inst.bin";
 	init_log();
-	init_regex();
 	init_wp_pool();
 	welcome();
+}
+
+void close_monitor(void) {
+	golden_trace_close();
+	init_wp_pool();
+	if (log_fp != NULL) {
+		fclose(log_fp);
+		log_fp = NULL;
+	}
 }
 
 static void load_image(const char *path, uint32_t address, bool allow_empty) {
@@ -59,10 +67,12 @@ static void load_image(const char *path, uint32_t address, bool allow_empty) {
 	memset(segment + size, 0, SEGMENT_SIZE - size);
 }
 
-void restart() {
+void restart(void) {
 	load_image("inst.bin", ENTRY_START, false);
 	load_image("data.bin", DATA_START, true);
 	cpu = (CPU_state){.pc = ENTRY_START};
 	temu_state = STOP;
 	init_ddr3();
+	golden_trace_reset();
+	watchpoints_refresh();
 }
