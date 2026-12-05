@@ -13,11 +13,11 @@ TEMU 的 C 仿真器位于 `temu/`；汇编示例、链接脚本和映像转换�
 
 ## WSL2 构建环境
 
-在 x86_64 的 Ubuntu 22.04 WSL2 中，安装 GCC、GNU Make 4.3 或更高版本、GNU Readline 开发库和解压工具。
+在 x86_64 的 Ubuntu 22.04 WSL2 中，安装 GCC、GNU Make 4.3 或更高版本、GNU Readline 开发库、Python 3 和解压工具。
 
 ```sh
 sudo apt update
-sudo apt install build-essential libreadline-dev unzip
+sudo apt install build-essential libreadline-dev python3 unzip
 ```
 
 在仓库根目录运行以下命令；课程工具链压缩包放在 `attachments/`，解压后的工具链保存在 `artifacts/toolchains/`；每次打开新终端后，重新执行 `export PATH` 命令。
@@ -78,3 +78,42 @@ ELF 的入口和 `.text` 起始地址均为 `0x80000000`，链接脚本将 `.dat
 页面、样式、脚本和本地 HTTP 服务放在 `gui/`。[网页入口](gui/index.html)
 
 网页启动后打开亮色方块版调试界面。
+
+## 双端演示与 Golden Trace 对比
+
+克隆仓库后，在 WSL2 的仓库根目录编译 `debug_demo`。[演示源码](loongarch_sc/src/debug_demo.S)
+
+```sh
+make -C TEMU/loongarch_sc USER_PROGRAM=debug_demo
+```
+
+此命令在本地 `artifacts/temu/programs/debug_demo/` 生成 `inst.bin` 和 `data.bin`。
+
+运行 `make -C TEMU run USER_PROGRAM=debug_demo` 启动控制台;另开终端运行 `make -C TEMU web`，在网页中选择刚生成的两份映像。
+
+| 验收项 | 控制台 | 网页 | 预期结果 |
+| --- | --- | --- | --- |
+| 单步 | `si` | 点击「单步」 | PC 到达 `0x80000004` |
+| 监视点暂停 | `w $pc == 0x80000010`，再输入 `c` | 添加同一表达式的监视点，点击「继续运行」 | 执行 4 条指令后停在 `0x80000010` |
+| 求值与内存 | `p $t1 + 1`，再输入 `x 2 $a0` | 求值 `$t1 + 1`，在内存框用 `$a0` 跳转 | 求值为 `0x0000002b`，前两个字为 `0000002a` 和 `55667788` |
+| 条件分支 | `d 0`，再输入 `si` | 删除监视点 `#0`，再点击「单步」 | `beq` 跳到 `0x80000018`，跳过 `0x80000014` |
+| 结束与字节写入 | `c`，再输入 `x 2 $a0` | 点击「继续运行」，查看内存第二行 | PC 为 `0x80000028`，`0x80010004` 的 32 位字为 `55665a88` |
+
+控制台执行 `q` 后，Trace 位于 `artifacts/temu/programs/debug_demo/golden_trace.txt`;网页在复位前点击「导出 .txt」，将下载的文件保存为同一目录下的 `web-golden-trace.txt`。
+
+```sh
+cmp artifacts/temu/programs/debug_demo/golden_trace.txt \
+    artifacts/temu/programs/debug_demo/web-golden-trace.txt
+```
+
+两份文件相同，`cmp` 没有输出,演示程序应产生以下 5 条记录。
+
+```text
+80000000 04 80010000
+80000004 0c 0000002a
+8000000c 0d 0000002a
+80000018 0e 0000005a
+80000020 0f 0000005a
+```
+
+导出后点击「复位」，PC 应回到 `0x80000000`，执行数和 Trace 计数归零，内存恢复为载入时的值。
