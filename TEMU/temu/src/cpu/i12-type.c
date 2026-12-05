@@ -14,45 +14,37 @@ static void decode_i12_type(void) {
 	op_dest->reg = instr & 0x1f;
 }
 
-static void compare_immediate(uint32_t pc, const char *mnemonic, bool is_signed) {
+static void compare_immediate(uint32_t pc, bool is_signed) {
 	decode_i12_type();
 	int32_t immediate = sign_extend(op_src2->imm, 12);
 	uint32_t left = op_src1->val;
 	uint32_t right = (uint32_t)immediate;
 	bool result = is_signed ? signed_less_than(left, right) : left < right;
 	reg_write(pc, op_dest->reg, result);
-	print_asm("%s\t%s,\t%s,\t%d", mnemonic, REG_NAME(op_dest->reg),
-		REG_NAME(op_src1->reg), immediate);
 }
 
 make_helper(slti) {
-	compare_immediate(pc, "slti", true);
+	compare_immediate(pc, true);
 }
 
 make_helper(sltui) {
-	compare_immediate(pc, "sltui", false);
+	compare_immediate(pc, false);
 }
 
 make_helper(addi_w) {
 	decode_i12_type();
 	int32_t immediate = sign_extend(op_src2->imm, 12);
 	reg_write(pc, op_dest->reg, op_src1->val + (uint32_t)immediate);
-	print_asm("addi.w\t%s,\t%s,\t%d", REG_NAME(op_dest->reg),
-		REG_NAME(op_src1->reg), immediate);
 }
 
 make_helper(andi) {
 	decode_i12_type();
 	reg_write(pc, op_dest->reg, op_src1->val & op_src2->val);
-	print_asm("andi\t%s,\t%s,\t0x%03x", REG_NAME(op_dest->reg),
-		REG_NAME(op_src1->reg), op_src2->imm);
 }
 
 make_helper(ori) {
 	decode_i12_type();
 	reg_write(pc, op_dest->reg, op_src1->val | op_src2->val);
-	print_asm("ori\t%s,\t%s,\t0x%03x", REG_NAME(op_dest->reg),
-		REG_NAME(op_src1->reg), op_src2->imm);
 }
 
 static void access_memory(uint32_t pc, const char *mnemonic, size_t width, bool store) {
@@ -76,8 +68,6 @@ static void access_memory(uint32_t pc, const char *mnemonic, size_t width, bool 
 		}
 		reg_write(pc, data_reg, value);
 	}
-	print_asm("%s\t%s,\t%s,\t%d", mnemonic, REG_NAME(data_reg),
-		REG_NAME(op_src1->reg), offset);
 }
 
 make_helper(ld_b) {

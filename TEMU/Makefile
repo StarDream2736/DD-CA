@@ -1,6 +1,6 @@
 include loongarch_sc/src/Makefile.testcase
 
-.PHONY: all run clean clean-temu
+.PHONY: all run web clean clean-temu
 .DELETE_ON_ERROR:
 
 INCLUDE_DIR ?= ./temu/include
@@ -8,6 +8,8 @@ SRC_DIR ?= ./temu/src
 BUILD_DIR ?= ../artifacts/temu/bin
 TESTCASE_BUILD_DIR ?= ../artifacts/temu/programs/$(USER_PROGRAM)
 DEBUG ?= false
+WEB_PORT ?= 8765
+WEB_OPEN ?= 1
 
 CC := gcc
 CFLAGS := -I$(INCLUDE_DIR) -I$(INCLUDE_DIR)/cpu -I$(INCLUDE_DIR)/memory -I$(INCLUDE_DIR)/monitor -Wall -Werror
@@ -29,6 +31,9 @@ $(TEMU_TARGET): $(SRCS) $(HEADERS) Makefile
 
 run: $(TEMU_TARGET)
 	@cd "$(TESTCASE_BUILD_DIR)" && "$(abspath $(TEMU_TARGET))" "$(USER_PROGRAM)"
+
+web: $(TEMU_TARGET)
+	python3 gui/web.py --temu "$(abspath $(TEMU_TARGET))" --port "$(WEB_PORT)" $(if $(filter 1,$(WEB_OPEN)),--open)
 
 clean-temu:
 	rm -f "$(TEMU_TARGET)"

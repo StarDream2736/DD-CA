@@ -6,8 +6,7 @@ enum branch_comparison {
 	BRANCH_UNSIGNED_LESS_THAN,
 };
 
-static void branch(uint32_t pc, enum branch_comparison comparison, bool take_if_true,
-		const char *mnemonic) {
+static void branch(uint32_t pc, enum branch_comparison comparison, bool take_if_true) {
 	unsigned int rj = (instr >> 5) & 0x1f;
 	unsigned int rd = instr & 0x1f;
 	int32_t offset = sign_extend((instr >> 10) & 0xffff, 16) * 4;
@@ -26,29 +25,28 @@ static void branch(uint32_t pc, enum branch_comparison comparison, bool take_if_
 	if (result == take_if_true) {
 		cpu.pc = target;
 	}
-	print_asm("%s\t%s,\t%s,\t0x%08x", mnemonic, REG_NAME(rj), REG_NAME(rd), target);
 }
 
 make_helper(beq) {
-	branch(pc, BRANCH_EQUAL, true, "beq");
+	branch(pc, BRANCH_EQUAL, true);
 }
 
 make_helper(bne) {
-	branch(pc, BRANCH_EQUAL, false, "bne");
+	branch(pc, BRANCH_EQUAL, false);
 }
 
 make_helper(blt) {
-	branch(pc, BRANCH_SIGNED_LESS_THAN, true, "blt");
+	branch(pc, BRANCH_SIGNED_LESS_THAN, true);
 }
 
 make_helper(bge) {
-	branch(pc, BRANCH_SIGNED_LESS_THAN, false, "bge");
+	branch(pc, BRANCH_SIGNED_LESS_THAN, false);
 }
 
 make_helper(bltu) {
-	branch(pc, BRANCH_UNSIGNED_LESS_THAN, true, "bltu");
+	branch(pc, BRANCH_UNSIGNED_LESS_THAN, true);
 }
 
 make_helper(bgeu) {
-	branch(pc, BRANCH_UNSIGNED_LESS_THAN, false, "bgeu");
+	branch(pc, BRANCH_UNSIGNED_LESS_THAN, false);
 }

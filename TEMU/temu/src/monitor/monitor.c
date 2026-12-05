@@ -4,11 +4,8 @@
 #include "golden-trace.h"
 #include <stdlib.h>
 
-#define ENTRY_START 0x80000000
-#define DATA_START 0x80010000
-#define SEGMENT_SIZE 0x10000
-
 static const char *exec_file;
+static size_t text_size;
 
 void init_ddr3(void);
 
@@ -40,7 +37,7 @@ void close_monitor(void) {
 	}
 }
 
-static void load_image(const char *path, uint32_t address, bool allow_empty) {
+static size_t load_image(const char *path, uint32_t address, bool allow_empty) {
 	FILE *fp = fopen(path, "rb");
 	if (fp == NULL) {
 		perror(path);
@@ -65,14 +62,20 @@ static void load_image(const char *path, uint32_t address, bool allow_empty) {
 		exit(EXIT_FAILURE);
 	}
 	memset(segment + size, 0, SEGMENT_SIZE - size);
+	return size;
 }
 
 void restart(void) {
-	load_image("inst.bin", ENTRY_START, false);
+	text_size = load_image("inst.bin", ENTRY_START, false);
 	load_image("data.bin", DATA_START, true);
 	cpu = (CPU_state){.pc = ENTRY_START};
 	temu_state = STOP;
+	instructions_executed = 0;
 	init_ddr3();
 	golden_trace_reset();
 	watchpoints_refresh();
+}
+
+size_t program_text_size(void) {
+	return text_size;
 }

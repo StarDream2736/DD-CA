@@ -5,6 +5,7 @@
 #include "operand.h"
 
 #define REG_NAME(index) regfile[index]
+#define ASSEMBLY_SIZE 80
 
 #define make_helper(name) void name(uint32_t pc)
 
@@ -23,17 +24,12 @@ static inline bool signed_less_than(uint32_t left, uint32_t right) {
 
 extern uint32_t instr;
 extern Operands ops_decoded;
-extern char assembly[80];
+extern char assembly[ASSEMBLY_SIZE];
+void exec(uint32_t pc);
+void disassemble(uint32_t word, uint32_t pc, char *buffer, size_t size);
 
 #define op_src1 (&ops_decoded.src1)
 #define op_src2 (&ops_decoded.src2)
 #define op_dest (&ops_decoded.dest)
-
-#ifdef DEBUG
-#define print_asm(...) Assert(snprintf(assembly, 80, __VA_ARGS__) < 80, "buffer overflow!")
-#else
-#define print_asm(...)
-#endif
-
 
 #endif

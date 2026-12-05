@@ -39,6 +39,7 @@ WatchpointResult watchpoint_add(const char *expression, const WP **created) {
 	point->expression = copy;
 	point->value = value;
 	point->valid = true;
+	point->triggered = false;
 	point->next = NULL;
 
 	WP **link = &head;
@@ -75,6 +76,7 @@ const WP *watchpoint_list(void) {
 void watchpoints_refresh(void) {
 	for (WP *point = head; point != NULL; point = point->next) {
 		point->value = expr(point->expression, &point->valid);
+		point->triggered = false;
 	}
 }
 
@@ -84,8 +86,9 @@ bool watchpoints_check(void (*report)(const WP *, bool, uint32_t)) {
 		uint32_t previous_value = point->value;
 		bool previous_valid = point->valid;
 		point->value = expr(point->expression, &point->valid);
-		if (point->valid != previous_valid ||
-		    (point->valid && point->value != previous_value)) {
+		point->triggered = point->valid != previous_valid ||
+			(point->valid && point->value != previous_value);
+		if (point->triggered) {
 			triggered = true;
 			if (report != NULL) {
 				report(point, previous_valid, previous_value);

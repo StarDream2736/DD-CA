@@ -6,9 +6,8 @@
 #define MAX_INSTR_TO_PRINT 10
 
 int temu_state = STOP;
-char assembly[80];
-
-void exec(uint32_t);
+uint64_t instructions_executed;
+char assembly[ASSEMBLY_SIZE];
 
 #ifdef DEBUG
 static char asm_buf[128];
@@ -61,6 +60,7 @@ void cpu_exec(uint32_t n) {
 		print_bin_instr(pc);
 #endif
 		exec(pc);
+		instructions_executed++;
 #ifdef DEBUG
 		strcat(asm_buf, assembly);
 		Log_write("%s\n", asm_buf);

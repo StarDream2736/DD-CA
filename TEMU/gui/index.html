@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TEMU · 仿真调试器</title>
+  <link rel="stylesheet" href="gui.css">
+  <script defer src="gui.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topline">
+      <a class="identity" href="#overview" aria-label="TEMU 调试器概览">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand">TEMU</span>
+      </a>
+      <nav class="section-nav" aria-label="调试面板">
+        <a href="#program-title">反汇编</a>
+        <a href="#registers-title">寄存器</a>
+        <a href="#memory-title">内存</a>
+        <a href="#inspect-title">监视点</a>
+        <a href="#trace-title">Golden Trace</a>
+      </nav>
+      <div class="top-actions">
+        <span id="connection-label" class="prototype-label">静态预览</span>
+        <button disabled id="open-image" type="button"><span class="folder-icon" aria-hidden="true"></span>载入程序</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="overview">
+    <header class="page-heading">
+      <div class="hero-landscape" aria-hidden="true"></div>
+      <div class="hero-copy">
+        <p class="architecture">LoongArch32 Lite</p>
+        <h1>仿真调试器</h1>
+        <p class="program-name"><span id="program-label">示例程序</span> <code id="program-name">memory_demo.S</code></p>
+      </div>
+      <dl class="metrics">
+        <div><dt class="mono">PC</dt><dd id="pc" class="number">0x80000010</dd></div>
+        <div><dt>已执行</dt><dd id="steps" class="number">4 条</dd></div>
+      </dl>
+    </header>
+
+    <div class="toolbar" aria-label="执行控制">
+      <div class="controls">
+        <button disabled id="run" type="button"><span id="run-icon" class="control-icon" aria-hidden="true">▶</span><span id="run-label">继续运行</span><kbd>F8</kbd></button>
+        <button disabled id="step" type="button"><span class="control-icon" aria-hidden="true">▷|</span>单步<kbd>F10</kbd></button>
+        <button disabled id="reset" type="button"><span class="control-icon" aria-hidden="true">↺</span>复位</button>
+      </div>
+      <span id="status" class="status" role="status">监视点已触发</span>
+    </div>
+    <p id="command-message" class="command-message" role="alert" hidden></p>
+
+    <div class="workbench">
+      <section class="panel" aria-labelledby="program-title">
+        <div class="panel-head">
+          <h2 id="program-title">反汇编</h2>
+          <span class="panel-meta mono">.text · 0x80000000</span>
+        </div>
+        <div class="table-scroll" role="region" aria-label="反汇编列表" tabindex="0">
+          <table class="program-table">
+            <thead><tr><th aria-label="当前指令"></th><th scope="col">地址</th><th scope="col">机器码</th><th scope="col">指令</th></tr></thead>
+            <tbody id="program-rows">
+              <tr>
+                <td class="pc-marker"></td><td class="muted">80000000</td><td class="muted">15000204</td>
+                <td><span class="opcode">lu12i.w</span> $a0, -0x7fff0<span class="annotation">装入数据段起始地址</span></td>
+              </tr>
+              <tr>
+                <td class="pc-marker"></td><td class="muted">80000004</td><td class="muted">0280a80c</td>
+                <td><span class="opcode">addi.w</span> $t0, $zero, 42</td>
+              </tr>
+              <tr>
+                <td class="pc-marker"></td><td class="muted">80000008</td><td class="muted">2980008c</td>
+                <td><span class="opcode">st.w</span> $t0, $a0, 0<span class="annotation">写入数据段</span></td>
+              </tr>
+              <tr>
+                <td class="pc-marker"></td><td class="muted">8000000c</td><td class="muted">2880008d</td>
+                <td><span class="opcode">ld.w</span> $t1, $a0, 0</td>
+              </tr>
+              <tr aria-current="step">
+                <td class="pc-marker">▸</td><td>80000010</td><td class="muted">028005ae</td>
+                <td><span class="opcode">addi.w</span> $t2, $t1, 1<span class="annotation">下一条指令</span></td>
+              </tr>
+              <tr>
+                <td class="pc-marker"></td><td class="muted">80000014</td><td class="muted">580009ac</td>
+                <td><span class="opcode">beq</span> $t1, $t0, done<span class="annotation">条件分支</span></td>
+              </tr>
+              <tr>
+                <td class="pc-marker"></td><td class="muted">80000018</td><td class="muted">02bffc0e</td>
+                <td><span class="opcode">addi.w</span> $t2, $zero, -1</td>
+              </tr>
+              <tr>
+                <td class="pc-marker"></td><td class="muted">8000001c</td><td class="muted">80000000</td>
+                <td><span class="opcode">temu_trap</span> <span class="annotation">done · 程序结束</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="registers-title">
+        <div class="panel-head">
+          <h2 id="registers-title">通用寄存器</h2>
+          <select disabled id="register-format" aria-label="寄存器显示进制">
+            <option value="hex">十六进制</option>
+            <option value="decimal">十进制</option>
+          </select>
+        </div>
+        <dl id="registers" class="registers">
+          <div title="r0 ($zero)"><dt>zero</dt><dd>00000000</dd></div>
+          <div title="r1 ($ra)"><dt>ra</dt><dd>00000000</dd></div>
+          <div title="r2 ($tp)"><dt>tp</dt><dd>00000000</dd></div>
+          <div title="r3 ($sp)"><dt>sp</dt><dd>00000000</dd></div>
+          <div class="nonzero" title="r4 ($a0)"><dt>a0</dt><dd>80010000</dd></div>
+          <div title="r5 ($a1)"><dt>a1</dt><dd>00000000</dd></div>
+          <div title="r6 ($a2)"><dt>a2</dt><dd>00000000</dd></div>
+          <div title="r7 ($a3)"><dt>a3</dt><dd>00000000</dd></div>
+          <div title="r8 ($a4)"><dt>a4</dt><dd>00000000</dd></div>
+          <div title="r9 ($a5)"><dt>a5</dt><dd>00000000</dd></div>
+          <div title="r10 ($a6)"><dt>a6</dt><dd>00000000</dd></div>
+          <div title="r11 ($a7)"><dt>a7</dt><dd>00000000</dd></div>
+          <div class="nonzero" title="r12 ($t0)"><dt>t0</dt><dd>0000002a</dd></div>
+          <div class="changed" title="r13 ($t1)"><dt>t1</dt><dd>0000002a</dd></div>
+          <div title="r14 ($t2)"><dt>t2</dt><dd>00000000</dd></div>
+          <div title="r15 ($t3)"><dt>t3</dt><dd>00000000</dd></div>
+          <div title="r16 ($t4)"><dt>t4</dt><dd>00000000</dd></div>
+          <div title="r17 ($t5)"><dt>t5</dt><dd>00000000</dd></div>
+          <div title="r18 ($t6)"><dt>t6</dt><dd>00000000</dd></div>
+          <div title="r19 ($t7)"><dt>t7</dt><dd>00000000</dd></div>
+          <div title="r20 ($t8)"><dt>t8</dt><dd>00000000</dd></div>
+          <div title="r21 ($r21)"><dt>r21</dt><dd>00000000</dd></div>
+          <div title="r22 ($fp)"><dt>fp</dt><dd>00000000</dd></div>
+          <div title="r23 ($s0)"><dt>s0</dt><dd>00000000</dd></div>
+          <div title="r24 ($s1)"><dt>s1</dt><dd>00000000</dd></div>
+          <div title="r25 ($s2)"><dt>s2</dt><dd>00000000</dd></div>
+          <div title="r26 ($s3)"><dt>s3</dt><dd>00000000</dd></div>
+          <div title="r27 ($s4)"><dt>s4</dt><dd>00000000</dd></div>
+          <div title="r28 ($s5)"><dt>s5</dt><dd>00000000</dd></div>
+          <div title="r29 ($s6)"><dt>s6</dt><dd>00000000</dd></div>
+          <div title="r30 ($s7)"><dt>s7</dt><dd>00000000</dd></div>
+          <div title="r31 ($s8)"><dt>s8</dt><dd>00000000</dd></div>
+        </dl>
+      </section>
+
+      <section class="panel memory" aria-labelledby="memory-title">
+        <div class="panel-head">
+          <h2 id="memory-title">内存</h2>
+          <div class="form-line">
+            <input readonly id="memory-address" aria-label="起始内存地址" value="0x80010000">
+            <button disabled id="memory-jump" type="button">跳转</button>
+          </div>
+        </div>
+        <div class="table-scroll" role="region" aria-label="内存列表" tabindex="0">
+          <table>
+            <thead><tr><th scope="col">地址</th><th scope="col">32 位字</th><th scope="col">字节 · 小端序</th></tr></thead>
+            <tbody id="memory-rows">
+              <tr class="changed"><td class="muted">0x80010000</td><td>0000002a</td><td class="byte">2a 00 00 00</td></tr>
+              <tr><td class="muted">0x80010004</td><td>11223344</td><td class="byte">44 33 22 11</td></tr>
+              <tr><td class="muted">0x80010008</td><td>55667788</td><td class="byte">88 77 66 55</td></tr>
+              <tr><td class="muted">0x8001000c</td><td>99aabbcc</td><td class="byte">cc bb aa 99</td></tr>
+              <tr><td class="muted">0x80010010</td><td>00000100</td><td class="byte">00 01 00 00</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="inspect-title">
+        <div class="panel-head"><h2 id="inspect-title">表达式与监视点</h2></div>
+        <div class="inspect-content">
+          <div id="expression-form" class="form-line">
+            <input readonly id="expression" aria-label="调试表达式" value="$t0 + 1">
+            <button disabled id="expression-evaluate" type="button">求值</button>
+            <button disabled id="watch-add" type="button">添加监视</button>
+          </div>
+          <div class="expression-result">
+            <span class="muted">求值结果</span>
+            <output id="expression-result" for="expression" class="mono">0x0000002b · 43</output>
+          </div>
+          <div class="watch-head">
+            <h3>监视点</h3>
+            <span id="watch-count" class="panel-meta">1 个</span>
+          </div>
+          <ul id="watch-items" class="watch-items">
+            <li class="watch-row" data-triggered="true">
+              <span class="muted">#1</span><code>$t1</code><span>0x0000002a</span>
+              <button disabled type="button" aria-label="删除监视点 1">×</button>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="panel trace" aria-labelledby="trace-title">
+        <div class="panel-head">
+          <div class="trace-title">
+            <h2 id="trace-title">Golden Trace</h2>
+            <span id="trace-count" class="muted">3 条写回记录</span>
+          </div>
+          <button disabled id="export" type="button">导出 .txt</button>
+        </div>
+        <div class="table-scroll" role="region" aria-label="寄存器写回记录" tabindex="0">
+          <table>
+            <thead><tr><th scope="col">指令 PC</th><th scope="col">寄存器编号</th><th scope="col">写入值</th></tr></thead>
+            <tbody id="trace-rows">
+              <tr><td>80000000</td><td>04</td><td>80010000</td></tr>
+              <tr><td>80000004</td><td>0c</td><td>0000002a</td></tr>
+              <tr><td>8000000c</td><td>0d</td><td>0000002a</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+  <dialog id="load-dialog" class="load-dialog" aria-labelledby="load-title">
+    <form id="load-form">
+      <h2 id="load-title">载入程序映像</h2>
+      <label for="instruction-file">指令映像 <code>inst.bin</code></label>
+      <input id="instruction-file" type="file" accept=".bin" required>
+      <label for="data-file">数据映像 <code>data.bin</code></label>
+      <input id="data-file" type="file" accept=".bin" required>
+      <p id="load-error" class="command-message" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button id="load-cancel" type="button">取消</button>
+        <button id="load-submit" type="submit">载入</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

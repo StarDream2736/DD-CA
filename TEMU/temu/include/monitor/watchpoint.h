@@ -8,6 +8,7 @@ typedef struct watchpoint {
 	char *expression;
 	uint32_t value;
 	bool valid;
+	bool triggered;
 	struct watchpoint *next;
 } WP;
 

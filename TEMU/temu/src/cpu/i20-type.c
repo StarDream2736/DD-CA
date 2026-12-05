@@ -12,11 +12,9 @@ static void decode_i20_type(void) {
 make_helper(lu12i_w) {
 	decode_i20_type();
 	reg_write(pc, op_dest->reg, op_src2->val);
-	print_asm("lu12i.w\t%s,\t0x%05x", REG_NAME(op_dest->reg), op_src2->imm);
 }
 
 make_helper(pcaddu12i) {
 	decode_i20_type();
 	reg_write(pc, op_dest->reg, pc + op_src2->val);
-	print_asm("pcaddu12i\t%s,\t0x%05x", REG_NAME(op_dest->reg), op_src2->imm);
 }
