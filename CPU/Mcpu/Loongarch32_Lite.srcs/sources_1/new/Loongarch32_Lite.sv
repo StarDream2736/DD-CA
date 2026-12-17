@@ -73,11 +73,33 @@ module Loongarch32_Lite(
     wire [`INST_ADDR_BUS]  mem_debug_wb_pc_o;      // 上板测试时务必删除该信号
     wire [`INST_ADDR_BUS]   wb_debug_wb_pc_i;      // 上板测试时务必删除该信号
 
+    wire id_valid, exe_valid, mem_valid, wb_valid;
+    wire [`REG_ADDR_BUS] exe_ra1, exe_ra2;
+    wire mem_forward = mem_valid && mem_wreg_i && mem_wa_i != `REG_NOP;
+    wire wb_write = cpu_rst_n && wb_valid && wb_wreg_i && wb_wa_i != `REG_NOP;
+
+    function automatic [`REG_BUS] forwarded(input [`REG_ADDR_BUS] src, input [`REG_BUS] value);
+        if (mem_forward && src == mem_wa_i)
+            forwarded = mem_wd_i;
+        else if (wb_write && src == wb_wa_i)
+            forwarded = wb_dreg_i;
+        else
+            forwarded = value;
+    endfunction
+
+    logic [`REG_BUS] forwarded_src1, forwarded_src2;
+    always_comb begin
+        forwarded_src1 = forwarded(exe_ra1, exe_src1_i);
+        forwarded_src2 = forwarded(exe_ra2, exe_src2_i);
+    end
+
     if_stage if_stage0(.cpu_clk_50M(cpu_clk_50M), .cpu_rst_n(cpu_rst_n),
         .pc(pc), .iaddr(iaddr), .debug_wb_pc(if_debug_wb_pc)
     );
     
-    ifid_reg ifid_reg0(.cpu_clk_50M(cpu_clk_50M), .cpu_rst_n(cpu_rst_n),
+    ifid_reg ifid_reg0(
+        .if_valid(cpu_rst_n), .id_valid(id_valid),
+        .cpu_clk_50M(cpu_clk_50M), .cpu_rst_n(cpu_rst_n),
         .inst(inst), .if_pc(pc), .if_debug_wb_pc(if_debug_wb_pc),
         .id_inst(id_inst_i), .id_pc(id_pc_i), .id_debug_wb_pc(id_debug_wb_pc_i)
     );
@@ -99,7 +121,11 @@ module Loongarch32_Lite(
         .ra2(ra2), .rd2(rd2)
     );
     
-    idexe_reg idexe_reg0(.cpu_clk_50M(cpu_clk_50M), .cpu_rst_n(cpu_rst_n), 
+    idexe_reg idexe_reg0(
+        .id_valid(id_valid && id_alutype_o != `NOP), .exe_valid(exe_valid),
+        .id_ra1(ra1), .exe_ra1(exe_ra1),
+        .id_ra2(ra2), .exe_ra2(exe_ra2),
+        .cpu_clk_50M(cpu_clk_50M), .cpu_rst_n(cpu_rst_n),
         .id_alutype(id_alutype_o), .id_aluop(id_aluop_o),
         .id_src1(id_src1_o), .id_src2(id_src2_o),
         .id_wa(id_wa_o), .id_wreg(id_wreg_o),
@@ -112,7 +138,7 @@ module Loongarch32_Lite(
     
     exe_stage exe_stage0(
         .exe_alutype_i(exe_alutype_i), .exe_aluop_i(exe_aluop_i),
-        .exe_src1_i(exe_src1_i), .exe_src2_i(exe_src2_i),
+        .exe_src1_i(forwarded_src1), .exe_src2_i(forwarded_src2),
         .exe_wa_i(exe_wa_i), .exe_wreg_i(exe_wreg_i),
         .exe_debug_wb_pc(exe_debug_wb_pc_i),
         .exe_aluop_o(exe_aluop_o),
@@ -120,7 +146,9 @@ module Loongarch32_Lite(
         .debug_wb_pc(exe_debug_wb_pc_o)
     );
         
-    exemem_reg exemem_reg0(.cpu_clk_50M(cpu_clk_50M), .cpu_rst_n(cpu_rst_n),
+    exemem_reg exemem_reg0(
+        .exe_valid(exe_valid), .mem_valid(mem_valid),
+        .cpu_clk_50M(cpu_clk_50M), .cpu_rst_n(cpu_rst_n),
         .exe_aluop(exe_aluop_o),
         .exe_wa(exe_wa_o), .exe_wreg(exe_wreg_o), .exe_wd(exe_wd_o),
         .exe_debug_wb_pc(exe_debug_wb_pc_o),
@@ -136,7 +164,9 @@ module Loongarch32_Lite(
         .debug_wb_pc(mem_debug_wb_pc_o)
     );
     	
-    memwb_reg memwb_reg0(.cpu_clk_50M(cpu_clk_50M), .cpu_rst_n(cpu_rst_n),
+    memwb_reg memwb_reg0(
+        .mem_valid(mem_valid), .wb_valid(wb_valid),
+        .cpu_clk_50M(cpu_clk_50M), .cpu_rst_n(cpu_rst_n),
         .mem_wa(mem_wa_o), .mem_wreg(mem_wreg_o), .mem_dreg(mem_dreg_o),
         .mem_debug_wb_pc(mem_debug_wb_pc_o),
         .wb_wa(wb_wa_i), .wb_wreg(wb_wreg_i), .wb_dreg(wb_dreg_i),
@@ -144,7 +174,7 @@ module Loongarch32_Lite(
     );
 
     wb_stage wb_stage0(
-        .wb_wa_i(wb_wa_i), .wb_wreg_i(wb_wreg_i), .wb_dreg_i(wb_dreg_i), 
+        .wb_wa_i(wb_wa_i), .wb_wreg_i(wb_write), .wb_dreg_i(wb_dreg_i),
         .wb_debug_wb_pc(wb_debug_wb_pc_i),
         .wb_wa_o(wb_wa_o), .wb_wreg_o(wb_wreg_o), .wb_wd_o(wb_wd_o),
         .debug_wb_pc(debug_wb_pc),       

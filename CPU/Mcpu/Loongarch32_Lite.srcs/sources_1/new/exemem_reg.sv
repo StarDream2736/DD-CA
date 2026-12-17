@@ -1,6 +1,8 @@
 `include "defines.v"
 
 module exemem_reg (
+    input wire exe_valid,
+    output reg mem_valid,
     input  wire 				cpu_clk_50M,
     input  wire 				cpu_rst_n,
 
@@ -21,6 +23,7 @@ module exemem_reg (
 
     always @(posedge cpu_clk_50M) begin
         if (cpu_rst_n == `RST_ENABLE) begin
+            mem_valid <= 1'b0;
             mem_aluop              <= `LoongArch32_SLL;
             mem_wa 				   <= `REG_NOP;
             mem_wreg   			   <= `WRITE_DISABLE;
@@ -28,6 +31,7 @@ module exemem_reg (
             mem_debug_wb_pc        <= `PC_INIT;   // 上板测试时务必删除该语句
         end
         else begin
+            mem_valid <= exe_valid;
             mem_aluop              <= exe_aluop;
             mem_wa 				   <= exe_wa;
             mem_wreg 			   <= exe_wreg;

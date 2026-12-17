@@ -1,6 +1,8 @@
 `include "defines.v"
 
 module memwb_reg (
+    input wire mem_valid,
+    output reg wb_valid,
     input  wire                     cpu_clk_50M,
 	input  wire                     cpu_rst_n,
 
@@ -21,6 +23,7 @@ module memwb_reg (
     always @(posedge cpu_clk_50M) begin
 		// 复位的时候将送至写回阶段的信息清0
 		if (cpu_rst_n == `RST_ENABLE) begin
+            wb_valid <= 1'b0;
 			wb_wa                 <= `REG_NOP;
 			wb_wreg               <= `WRITE_DISABLE;
 			wb_dreg               <= `ZERO_WORD;
@@ -28,6 +31,7 @@ module memwb_reg (
 		end
 		// 将来自访存阶段的信息寄存并送至写回阶段
 		else begin
+            wb_valid <= mem_valid;
 			wb_wa 	              <= mem_wa;
 			wb_wreg               <= mem_wreg;
 			wb_dreg               <= mem_dreg;

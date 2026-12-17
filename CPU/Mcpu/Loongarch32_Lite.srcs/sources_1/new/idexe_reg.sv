@@ -1,6 +1,12 @@
 `include "defines.v"
 
 module idexe_reg (
+    input wire id_valid,
+    output reg exe_valid,
+    input wire [`REG_ADDR_BUS] id_ra1,
+    output reg [`REG_ADDR_BUS] exe_ra1,
+    input wire [`REG_ADDR_BUS] id_ra2,
+    output reg [`REG_ADDR_BUS] exe_ra2,
     input  wire 				  cpu_clk_50M,
     input  wire 				  cpu_rst_n,
 
@@ -26,6 +32,9 @@ module idexe_reg (
     always @(posedge cpu_clk_50M) begin
         // 复位的时候将送至执行阶段的信息清0
         if (cpu_rst_n == `RST_ENABLE) begin
+            exe_valid <= 1'b0;
+            exe_ra1 <= `REG_NOP;
+            exe_ra2 <= `REG_NOP;
             exe_alutype 	   <= `NOP;
             exe_aluop 		   <= `LoongArch32_SLL;
             exe_src1 		   <= `ZERO_WORD;
@@ -36,6 +45,9 @@ module idexe_reg (
         end
         // 将来自译码阶段的信息寄存并送至执行阶段
         else begin
+            exe_valid <= id_valid;
+            exe_ra1 <= id_ra1;
+            exe_ra2 <= id_ra2;
             exe_alutype 	   <= id_alutype;
             exe_aluop 		   <= id_aluop;
             exe_src1 		   <= id_src1;

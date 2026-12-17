@@ -27,7 +27,7 @@ module regfile(
 			regs[ 1] <= `ZERO_WORD;     
 			regs[ 2] <= `ZERO_WORD;
 			regs[ 3] <= `ZERO_WORD;
-			regs[ 4] <= 32'h01010101;    //注意：寄存器4复位后应该是0x00000000，此处赋了其他初值是因为如果只有R-型指令是无法给寄存器赋值的。因此后续加入I-型指令后可恢复为初值为0的设置
+			regs[ 4] <= `ZERO_WORD;    //注意：寄存器4复位后应该是0x00000000，此处赋了其他初值是因为如果只有R-型指令是无法给寄存器赋值的。因此后续加入I-型指令后可恢复为初值为0的设置
 			regs[ 5] <= `ZERO_WORD;
 			regs[ 6] <= `ZERO_WORD;
 			regs[ 7] <= `ZERO_WORD;
@@ -66,22 +66,26 @@ module regfile(
 	// ra1是读地址、wa是写地址、we是写使能、wd是要写入的数据 
 	always @(*) begin
 		if (cpu_rst_n == `RST_ENABLE)
-			rd1 <= `ZERO_WORD;
+			rd1 = `ZERO_WORD;
 		else if (ra1 == `REG_NOP)
-			rd1 <= `ZERO_WORD;
+			rd1 = `ZERO_WORD;
+		else if (we && wa == ra1)
+			rd1 = wd;
 		else
-			rd1 <= regs[ra1];
+			rd1 = regs[ra1];
 	end
 	
 	//读端口2的读操作 
 	// ra2是读地址、wa是写地址、we是写使能、wd是要写入的数据 
 	always @(*) begin
 		if (cpu_rst_n == `RST_ENABLE)
-			rd2 <= `ZERO_WORD;
+			rd2 = `ZERO_WORD;
 		else if (ra2 == `REG_NOP)
-			rd2 <= `ZERO_WORD;
+			rd2 = `ZERO_WORD;
+		else if (we && wa == ra2)
+			rd2 = wd;
 		else
-			rd2 <= regs[ra2];
+			rd2 = regs[ra2];
 	end
 
 endmodule
