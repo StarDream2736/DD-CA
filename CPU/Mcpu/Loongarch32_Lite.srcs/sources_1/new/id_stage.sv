@@ -1,6 +1,7 @@
 `include "defines.v"
 
 module id_stage(
+    output wire [31:0] id_offset,
 
     // 从取指阶段获得的PC值
     input  wire [`INST_ADDR_BUS]    id_pc_i,
@@ -44,36 +45,55 @@ module id_stage(
     always_comb begin
         id_aluop_o = 0;
         id_alutype_o = `NOP;
-        case (inst[31:15])
-            17'h20: {id_alutype_o, id_aluop_o} = {`ARITH, `LoongArch32_ADD_W};
-            17'h25: {id_alutype_o, id_aluop_o} = {`ARITH, `LoongArch32_SLTU};
-            17'h2a: {id_alutype_o, id_aluop_o} = {`LOGIC, `LoongArch32_OR};
-            17'h2b: {id_alutype_o, id_aluop_o} = {`LOGIC, `LoongArch32_XOR};
-            17'h2f: {id_alutype_o, id_aluop_o} = {`SHIFT, `LoongArch32_SRL_W};
-            default: case (inst[31:22])
-                10'h0a: {id_alutype_o, id_aluop_o} = {`ARITH, `LoongArch32_ADDI_W};
-                10'h0d: {id_alutype_o, id_aluop_o} = {`LOGIC, `LoongArch32_ANDI};
-                10'h0e: {id_alutype_o, id_aluop_o} = {`LOGIC, `LoongArch32_ORI};
-                default: case (inst[31:25])
-                    7'h0a: {id_alutype_o, id_aluop_o} = {`MOVE, `LoongArch32_LU12I_W};
-                    7'h0e: {id_alutype_o, id_aluop_o} = {`ARITH, `LoongArch32_PCADDU12I};
-                    default: ;
-                endcase
-            endcase
+        case (1'b1)
+            inst[31:15] == 17'h20: {id_alutype_o, id_aluop_o} = {`ARITH, `LoongArch32_ADD_W};
+            inst[31:15] == 17'h24: {id_alutype_o, id_aluop_o} = {`ARITH, `LoongArch32_SLT};
+            inst[31:15] == 17'h25: {id_alutype_o, id_aluop_o} = {`ARITH, `LoongArch32_SLTU};
+            inst[31:15] == 17'h2a: {id_alutype_o, id_aluop_o} = {`LOGIC, `LoongArch32_OR};
+            inst[31:15] == 17'h2b: {id_alutype_o, id_aluop_o} = {`LOGIC, `LoongArch32_XOR};
+            inst[31:15] == 17'h2e: {id_alutype_o, id_aluop_o} = {`SHIFT, `LoongArch32_SLL};
+            inst[31:15] == 17'h30: {id_alutype_o, id_aluop_o} = {`SHIFT, `LoongArch32_SRA_W};
+            inst[31:15] == 17'h91: {id_alutype_o, id_aluop_o} = {`SHIFT, `LoongArch32_SRAI_W};
+            inst[31:15] == 17'h2f: {id_alutype_o, id_aluop_o} = {`SHIFT, `LoongArch32_SRL_W};
+            inst[31:22] == 10'h08: {id_alutype_o, id_aluop_o} = {`ARITH, `LoongArch32_SLTI};
+            inst[31:22] == 10'h09: {id_alutype_o, id_aluop_o} = {`ARITH, `LoongArch32_SLTUI};
+            inst[31:22] == 10'h0a: {id_alutype_o, id_aluop_o} = {`ARITH, `LoongArch32_ADDI_W};
+            inst[31:22] == 10'h0d: {id_alutype_o, id_aluop_o} = {`LOGIC, `LoongArch32_ANDI};
+            inst[31:22] == 10'h0e: {id_alutype_o, id_aluop_o} = {`LOGIC, `LoongArch32_ORI};
+            inst[31:22] == 10'h0a0: {id_alutype_o, id_aluop_o} = {`LOAD, `LoongArch32_LD_B};
+            inst[31:22] == 10'h0a2: {id_alutype_o, id_aluop_o} = {`LOAD, `LoongArch32_LD_W};
+            inst[31:22] == 10'h0a4: {id_alutype_o, id_aluop_o} = {`STORE, `LoongArch32_ST_B};
+            inst[31:22] == 10'h0a6: {id_alutype_o, id_aluop_o} = {`STORE, `LoongArch32_ST_W};
+            inst[31:25] == 7'h0a: {id_alutype_o, id_aluop_o} = {`MOVE, `LoongArch32_LU12I_W};
+            inst[31:25] == 7'h0e: {id_alutype_o, id_aluop_o} = {`ARITH, `LoongArch32_PCADDU12I};
+            inst[31:26] == 6'h16: {id_alutype_o, id_aluop_o} = {`BRANCH, `LoongArch32_BEQ};
+            inst[31:26] == 6'h17: {id_alutype_o, id_aluop_o} = {`BRANCH, `LoongArch32_BNE};
+            inst[31:26] == 6'h18: {id_alutype_o, id_aluop_o} = {`BRANCH, `LoongArch32_BLT};
+            inst[31:26] == 6'h19: {id_alutype_o, id_aluop_o} = {`BRANCH, `LoongArch32_BGE};
+            inst[31:26] == 6'h1b: {id_alutype_o, id_aluop_o} = {`BRANCH, `LoongArch32_BGEU};
+            inst[31:26] == 6'h1a: {id_alutype_o, id_aluop_o} = {`BRANCH, `LoongArch32_BLTU};
+            default: ;
         endcase
     end
 
     wire use_upper = id_aluop_o == `LoongArch32_LU12I_W || id_aluop_o == `LoongArch32_PCADDU12I;
-    wire use_signed = id_aluop_o == `LoongArch32_ADDI_W;
+    wire use_shift_imm = id_aluop_o == `LoongArch32_SRAI_W;
+    wire use_signed = id_aluop_o == `LoongArch32_ADDI_W ||
+                      id_aluop_o == `LoongArch32_SLTI || id_aluop_o == `LoongArch32_SLTUI;
     wire use_unsigned = id_aluop_o == `LoongArch32_ANDI || id_aluop_o == `LoongArch32_ORI;
 
-    assign id_wreg_o = id_alutype_o != `NOP;
+    wire read_rd = id_alutype_o == `STORE || id_alutype_o == `BRANCH;
+    assign id_offset = id_alutype_o == `BRANCH ? {{14{inst[25]}}, inst[25:10], 2'b00} :
+                                               {{20{imm12[11]}}, imm12};
+    assign id_wreg_o = id_alutype_o != `NOP && !read_rd;
     assign id_wa_o = rd;
     assign ra1 = use_upper ? `REG_NOP : rj;
-    assign ra2 = (use_upper || use_signed || use_unsigned) ? `REG_NOP : rk;
+    assign ra2 = read_rd ? rd :
+                 (use_upper || use_signed || use_unsigned || use_shift_imm || id_alutype_o == `LOAD) ? `REG_NOP : rk;
     assign id_src1_o = id_aluop_o == `LoongArch32_PCADDU12I ? id_pc_i : rd1;
     assign id_src2_o = use_upper ? upper :
                        use_signed ? {{20{imm12[11]}}, imm12} :
-                       use_unsigned ? {20'b0, imm12} : rd2;
+                       use_unsigned ? {20'b0, imm12} :
+                       use_shift_imm ? {27'b0, rk} : rd2;
     assign debug_wb_pc = id_debug_wb_pc;
 endmodule

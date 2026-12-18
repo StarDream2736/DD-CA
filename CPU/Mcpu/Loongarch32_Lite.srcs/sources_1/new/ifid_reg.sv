@@ -1,6 +1,8 @@
 `include "defines.v"
 
 module ifid_reg (
+    input wire stall,
+    input wire flush,
     input wire if_valid,
     output reg id_valid,
 	input  wire 						cpu_clk_50M,
@@ -21,14 +23,14 @@ module ifid_reg (
 
 	always @(posedge cpu_clk_50M) begin
 	    // 复位的时候将送至译码阶段的信息清0
-		if (cpu_rst_n == `RST_ENABLE) begin
+		if (cpu_rst_n == `RST_ENABLE || flush) begin
             id_valid <= 1'b0;
 			id_pc 	<= `PC_INIT;
 			id_debug_wb_pc <= `PC_INIT;   // 上板测试时务必删除该语句
 			id_inst <= `ZERO_WORD;
 		end
 		// 将来自取指阶段的信息寄存并送至译码阶段
-		else begin
+		else if (!stall) begin
             id_valid <= if_valid;
     	    id_pc	<= if_pc;
             id_debug_wb_pc <= if_debug_wb_pc;   // 上板测试时务必删除该语句

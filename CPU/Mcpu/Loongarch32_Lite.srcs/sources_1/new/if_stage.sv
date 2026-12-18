@@ -1,6 +1,9 @@
 `include "defines.v"
 
 module if_stage (
+    input wire stall,
+    input wire redirect,
+    input wire [31:0] target,
     input 					       cpu_clk_50M,
     input 					       cpu_rst_n,
     
@@ -16,7 +19,10 @@ module if_stage (
         if (~cpu_rst_n) begin
             pc <= `PC_INIT;                   // 复位时 PC 处于初始值
         end
-        else begin
+        else if (redirect) begin
+            pc <= target;
+        end
+        else if (!stall) begin
             pc <= pc_next;                    // 指令存储器使能后，PC值每时钟周期加4 	
         end
     end

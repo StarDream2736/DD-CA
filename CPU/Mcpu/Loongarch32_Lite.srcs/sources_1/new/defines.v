@@ -35,6 +35,20 @@
 `define SHIFT           3'b100
 
 // ÄÚ²¿²Ù×÷Âëaluop
+`define LOAD                       3'b101
+`define STORE                      3'b110
+`define BRANCH                     3'b111
+`define LoongArch32_BEQ            8'h40
+`define LoongArch32_BNE            8'h41
+`define LoongArch32_BLT            8'h42
+`define LoongArch32_BGE            8'h43
+`define LoongArch32_BGEU           8'h45
+`define LoongArch32_SLTI           8'h28
+`define LoongArch32_SLTUI          8'h29
+`define LoongArch32_SRA_W          8'h13
+`define LoongArch32_SRAI_W         8'h15
+`define LoongArch32_BLTU           8'h44
+
 `define LoongArch32_LU12I_W         8'h05 
 `define LoongArch32_MFHI            8'h0C
 `define LoongArch32_MFLO            8'h0D
