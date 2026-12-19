@@ -1,6 +1,8 @@
 `include "defines.v"
 
 module idexe_reg (
+    input wire [31:0] id_predicted_pc,
+    output reg [31:0] exe_predicted_pc,
     input wire [31:0] id_offset,
     output reg [31:0] exe_offset,
     input wire id_valid,
@@ -35,6 +37,7 @@ module idexe_reg (
         // 复位的时候将送至执行阶段的信息清0
         if (cpu_rst_n == `RST_ENABLE) begin
             exe_valid <= 1'b0;
+            exe_predicted_pc <= 0;
             exe_offset <= 0;
             exe_ra1 <= `REG_NOP;
             exe_ra2 <= `REG_NOP;
@@ -49,6 +52,7 @@ module idexe_reg (
         // 将来自译码阶段的信息寄存并送至执行阶段
         else begin
             exe_valid <= id_valid;
+            exe_predicted_pc <= id_predicted_pc;
             exe_offset <= id_offset;
             exe_ra1 <= id_ra1;
             exe_ra2 <= id_ra2;

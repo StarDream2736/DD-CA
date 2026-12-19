@@ -1,6 +1,6 @@
 `include "defines.v"
 
-module Loongarch32_Lite(
+module Loongarch32_Lite #(parameter bit DYNAMIC_PREDICTION = 1'b1) (
     output wire data_req,
     output wire data_write,
     output wire data_byte,
@@ -83,7 +83,10 @@ module Loongarch32_Lite(
     wire [`REG_ADDR_BUS] exe_ra1, exe_ra2;
     wire [31:0] id_offset, exe_offset, branch_target;
     wire taken;
-    wire redirect = exe_valid && taken;
+    wire [31:0] if_predicted_pc, id_predicted_pc, exe_predicted_pc;
+    wire branch_valid = exe_valid && exe_alutype_i == `BRANCH;
+    wire [31:0] actual_pc = taken ? branch_target : exe_debug_wb_pc_i + 32'd4;
+    wire redirect = branch_valid && (DYNAMIC_PREDICTION ? actual_pc != exe_predicted_pc : taken);
     wire load_stall = exe_valid && exe_alutype_i == `LOAD && exe_wa_i != `REG_NOP &&
                       id_valid && id_alutype_o != `NOP && (ra1 == exe_wa_i || ra2 == exe_wa_i);
     wire mem_forward = mem_valid && !data_req && mem_wreg_i && mem_wa_i != `REG_NOP;
@@ -104,13 +107,16 @@ module Loongarch32_Lite(
         forwarded_src2 = forwarded(exe_ra2, exe_src2_i);
     end
 
-    if_stage if_stage0(
-        .stall(load_stall), .redirect(redirect), .target(branch_target),
+    if_stage #(.DYNAMIC_PREDICTION(DYNAMIC_PREDICTION)) if_stage0(
+        .update(branch_valid), .branch_pc(exe_debug_wb_pc_i),
+        .branch_target(branch_target), .taken(taken), .predicted_pc(if_predicted_pc),
+        .stall(load_stall), .redirect(redirect), .target(DYNAMIC_PREDICTION ? actual_pc : branch_target),
         .cpu_clk_50M(cpu_clk_50M), .cpu_rst_n(cpu_rst_n),
         .pc(pc), .iaddr(iaddr), .debug_wb_pc(if_debug_wb_pc)
     );
     
     ifid_reg ifid_reg0(
+        .if_predicted_pc(if_predicted_pc), .id_predicted_pc(id_predicted_pc),
         .stall(load_stall), .flush(redirect),
         .if_valid(cpu_rst_n), .id_valid(id_valid),
         .cpu_clk_50M(cpu_clk_50M), .cpu_rst_n(cpu_rst_n),
@@ -137,6 +143,7 @@ module Loongarch32_Lite(
     );
     
     idexe_reg idexe_reg0(
+        .id_predicted_pc(id_predicted_pc), .exe_predicted_pc(exe_predicted_pc),
         .id_offset(id_offset), .exe_offset(exe_offset),
         .id_valid(id_valid && !redirect && !load_stall && id_alutype_o != `NOP), .exe_valid(exe_valid),
         .id_ra1(ra1), .exe_ra1(exe_ra1),

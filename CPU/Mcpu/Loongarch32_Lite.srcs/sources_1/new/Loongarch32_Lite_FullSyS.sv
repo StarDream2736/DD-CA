@@ -1,4 +1,4 @@
-module Loongarch32_Lite_FullSyS(
+module Loongarch32_Lite_FullSyS #(parameter bit DYNAMIC_PREDICTION = 1'b1) (
     input sys_clk,
     input sys_rst_n
     );
@@ -35,7 +35,7 @@ module Loongarch32_Lite_FullSyS(
     logic [31:0] iaddr;
     logic [31:0] inst;
     
-    Loongarch32_Lite Loongarch32_Lite0(
+    Loongarch32_Lite #(.DYNAMIC_PREDICTION(DYNAMIC_PREDICTION)) Loongarch32_Lite0(
         .cpu_clk_50M(cpu_clk),
         .cpu_rst_n(cpu_rst_n),
         
