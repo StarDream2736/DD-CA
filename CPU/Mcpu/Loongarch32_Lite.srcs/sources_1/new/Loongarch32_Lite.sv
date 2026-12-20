@@ -1,6 +1,7 @@
 `include "defines.v"
 
 module Loongarch32_Lite #(parameter bit DYNAMIC_PREDICTION = 1'b1) (
+    input wire fetch_blocked,
     output wire data_req,
     output wire data_write,
     output wire data_byte,
@@ -110,7 +111,7 @@ module Loongarch32_Lite #(parameter bit DYNAMIC_PREDICTION = 1'b1) (
     if_stage #(.DYNAMIC_PREDICTION(DYNAMIC_PREDICTION)) if_stage0(
         .update(branch_valid), .branch_pc(exe_debug_wb_pc_i),
         .branch_target(branch_target), .taken(taken), .predicted_pc(if_predicted_pc),
-        .stall(load_stall), .redirect(redirect), .target(DYNAMIC_PREDICTION ? actual_pc : branch_target),
+        .stall(load_stall || fetch_blocked), .redirect(redirect), .target(DYNAMIC_PREDICTION ? actual_pc : branch_target),
         .cpu_clk_50M(cpu_clk_50M), .cpu_rst_n(cpu_rst_n),
         .pc(pc), .iaddr(iaddr), .debug_wb_pc(if_debug_wb_pc)
     );
@@ -118,7 +119,7 @@ module Loongarch32_Lite #(parameter bit DYNAMIC_PREDICTION = 1'b1) (
     ifid_reg ifid_reg0(
         .if_predicted_pc(if_predicted_pc), .id_predicted_pc(id_predicted_pc),
         .stall(load_stall), .flush(redirect),
-        .if_valid(cpu_rst_n), .id_valid(id_valid),
+        .if_valid(cpu_rst_n && !fetch_blocked), .id_valid(id_valid),
         .cpu_clk_50M(cpu_clk_50M), .cpu_rst_n(cpu_rst_n),
         .inst(inst), .if_pc(pc), .if_debug_wb_pc(if_debug_wb_pc),
         .id_inst(id_inst_i), .id_pc(id_pc_i), .id_debug_wb_pc(id_debug_wb_pc_i)

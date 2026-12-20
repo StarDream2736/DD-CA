@@ -17,8 +17,8 @@ module Loongarch32_Lite_FullSyS(
     
     // 将locked信号转为后级电路的复位信号rst_n
     always_ff @(posedge clk or negedge locked) begin
-        if(~locked) rst_n = 1'b0; 
-        else        rst_n = 1'b1;
+        if(~locked) rst_n <= 1'b0;
+        else        rst_n <= 1'b1;
     end
     
     // 生成数码管选择信号和数据
@@ -30,15 +30,40 @@ module Loongarch32_Lite_FullSyS(
         .seg_data(seg_data)
     );
     
-    // 如下代码仅为第一组拨码开关控制 led 灯演示示例，请根据设计要求自行修改
-    logic [31:0] sw_1_ff;
+
+    wire [31:0] iaddr, inst, data_addr, data_wdata, memory_data;
+    wire data_req, data_write, data_byte, rom_read, ram_select;
+    logic [31:0] data_rdata;
+    wire [31:0] debug_wb_pc, debug_wb_rf_wdata;
+    wire [4:0] debug_wb_rf_wnum;
+    wire debug_wb_rf_wen;
+
+    Loongarch32_Lite cpu (
+        .cpu_clk_50M(clk), .cpu_rst_n(rst_n),
+        .fetch_blocked(rom_read), .iaddr(iaddr), .inst(inst),
+        .data_req(data_req), .data_write(data_write), .data_byte(data_byte),
+        .data_addr(data_addr), .data_wdata(data_wdata), .data_rdata(data_rdata),
+        .debug_wb_pc(debug_wb_pc), .debug_wb_rf_wen(debug_wb_rf_wen),
+        .debug_wb_rf_wnum(debug_wb_rf_wnum), .debug_wb_rf_wdata(debug_wb_rf_wdata)
+    );
+
+    memory_ports #(.RAM_ALIAS(1)) memory0 (
+        .clk(clk), .iaddr(iaddr), .inst(inst),
+        .data_req(data_req), .data_write(data_write), .data_byte(data_byte),
+        .data_addr(data_addr), .data_wdata(data_wdata),
+        .rom_read(rom_read), .ram_select(ram_select),
+        .ram_word(), .read_word(memory_data)
+    );
+
+    wire uart_data = data_req && data_byte && data_addr == 32'hbfd003f8;
+    wire uart_status = data_req && data_addr == 32'hbfd003fc;
+    wire led_select = data_req && !data_byte && data_addr == 32'hbfd00400;
+
     always_ff @(posedge clk or negedge rst_n) begin
-        if(~rst_n) sw_1_ff <= 0;
-        else sw_1_ff <= sw_1;
+        if (!rst_n) led <= 0;
+        else if (led_select && data_write) led <= data_wdata;
     end
-    assign led = sw_1_ff;
-    
-    // 如下代码仅为直连串口接收发送演示示例（即从直连串口收到的数据再发送回串口），请根据设计要求自行修改
+
     logic [7:0] ext_uart_rx;
     logic [7:0] ext_uart_buffer, ext_uart_tx;
     logic ext_uart_ready, ext_uart_clear, ext_uart_busy;
@@ -53,22 +78,27 @@ module Loongarch32_Lite_FullSyS(
         .RxD_data(ext_uart_rx)             //接收到的一字节数据
     );
 
-    assign ext_uart_clear = ext_uart_ready; //收到数据的同时，清除标志，因为数据已取到ext_uart_buffer中
-    always @(posedge clk ) begin //接收到缓冲区ext_uart_buffer
-        if(ext_uart_ready)begin
+    assign ext_uart_clear = !rst_n || ext_uart_ready;
+    assign ext_uart_tx = data_wdata[7:0];
+    assign ext_uart_start = uart_data && data_write && !ext_uart_busy;
+
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            ext_uart_buffer <= 0;
+            ext_uart_avai <= 0;
+        end else if (ext_uart_ready) begin
             ext_uart_buffer <= ext_uart_rx;
             ext_uart_avai <= 1;
-        end else if(!ext_uart_busy && ext_uart_avai)begin 
+        end else if (uart_data && !data_write) begin
             ext_uart_avai <= 0;
         end
     end
-    always @(posedge clk) begin //将缓冲区ext_uart_buffer发送出去
-        if(!ext_uart_busy && ext_uart_avai)begin 
-            ext_uart_tx <= ext_uart_buffer;
-            ext_uart_start <= 1;
-        end else begin 
-            ext_uart_start <= 0;
-        end
+
+    always_comb begin
+        data_rdata = memory_data;
+        if (uart_data) data_rdata = {24'b0, ext_uart_buffer};
+        if (uart_status) data_rdata = {30'b0, ext_uart_avai, !ext_uart_busy};
+        if (led_select) data_rdata = led;
     end
 
     async_transmitter #(.ClkFrequency(50000000),.Baud(9600)) //发送模块，9600无检验位
@@ -104,17 +134,4 @@ module Loongarch32_Lite_FullSyS(
     end
     assign seg_wdata[7] = btn_ff[3:0];
     assign seg_wdata[8] = btn_ff[7:4];
-    
-    
-    
-    /* --------------TODO----------------
-     * 实例化 CPU 核
-     * 时钟信号为 clk
-     * 复位信号为 rst_n，低电平有效
-     * ---------------------------------- */
-     
-     /* --------------TODO---------------
-      * 实例化已生成的 data_ram 和 inst_rom
-      * --------------------------------- */
-      
 endmodule

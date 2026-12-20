@@ -30,6 +30,8 @@ module Loongarch32_Lite_FullSyS #(parameter bit DYNAMIC_PREDICTION = 1'b1) (
     
 
     
+    wire rom_read, ram_select;
+    wire [31:0] ram_word;
     wire data_req, data_write, data_byte;
     wire [31:0] data_addr, data_wdata, data_rdata;
     logic [31:0] iaddr;
@@ -41,7 +43,7 @@ module Loongarch32_Lite_FullSyS #(parameter bit DYNAMIC_PREDICTION = 1'b1) (
         
         .data_req(data_req), .data_write(data_write), .data_byte(data_byte),
         .data_addr(data_addr), .data_wdata(data_wdata), .data_rdata(data_rdata),
-        .iaddr(iaddr),
+        .fetch_blocked(rom_read), .iaddr(iaddr),
         .inst(inst),
         
         .debug_wb_pc(debug_wb_pc),
@@ -49,32 +51,12 @@ module Loongarch32_Lite_FullSyS #(parameter bit DYNAMIC_PREDICTION = 1'b1) (
         .debug_wb_rf_wnum(debug_wb_rf_wnum),
         .debug_wb_rf_wdata(debug_wb_rf_wdata)
     );
-    
-    inst_rom inst_rom0 (
-      .a(iaddr[15:2]),      // input wire [13 : 0] a
-      .spo(inst)  // output wire [31 : 0] spo
-    );
 
-    function automatic [31:0] swap_bytes(input [31:0] value);
-        swap_bytes = {value[7:0], value[15:8], value[23:16], value[31:24]};
-    endfunction
-
-    wire ram_select = data_req && data_addr[31:16] == 16'h8001 &&
-                      (data_byte || data_addr[1:0] == 0);
-    wire [31:0] ram_raw;
-    wire [31:0] ram_word = swap_bytes(ram_raw);
-    logic [31:0] write_word;
-    always_comb begin
-        write_word = data_wdata;
-        if (data_byte) begin
-            write_word = ram_word;
-            write_word[data_addr[1:0]*8 +: 8] = data_wdata[7:0];
-        end
-    end
-
-    assign data_rdata = ram_select ? ram_word : 32'b0;
-    data_ram data_ram0 (
-        .clk(cpu_clk), .a(data_addr[15:2]), .we(ram_select && data_write),
-        .d(swap_bytes(write_word)), .spo(ram_raw)
+    memory_ports memory0 (
+        .clk(cpu_clk), .iaddr(iaddr), .inst(inst),
+        .data_req(data_req), .data_write(data_write), .data_byte(data_byte),
+        .data_addr(data_addr), .data_wdata(data_wdata),
+        .rom_read(rom_read), .ram_select(ram_select),
+        .ram_word(ram_word), .read_word(data_rdata)
     );
 endmodule
